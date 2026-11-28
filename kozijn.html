@@ -101,6 +101,27 @@ input:checked+.sw::after{transform:translateX(16px)}
 .btn-ghost:hover{border-color:#fff}
 .btn-dark{background:var(--black);color:#fff}
 .btn:disabled{opacity:.55;cursor:default}
+.total.sm{margin-top:10px}
+.total.sm .v{font-size:22px}
+.addst{font-size:13px;color:#7fe0a9;min-height:1.3em;margin-top:8px}
+.cart{margin-top:18px;border-top:1px solid #262b33;padding-top:14px}
+.cart .ch{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:16px;margin-bottom:8px}
+.cart .ch span{font-size:13px;color:#8c97ab;font-weight:600}
+.items{list-style:none;margin:0;padding:0;counter-reset:it}
+.it{background:#0f1217;border:1px solid #262b33;border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.it.ed{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.it .ih{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.it .ih b{font-weight:600}
+.it .ih span{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.it small{display:block;color:#97a2b5;font-size:12px;margin-top:2px}
+.ia{display:flex;gap:14px;margin-top:6px}
+.ia button{background:none;border:0;padding:2px 0;color:#9ec0ff;font-weight:600;font-size:13px}
+.ia button.del{color:#ff9c9c}
+.pend{font-size:12px;color:#f3c969;margin-top:8px}
+.editbar{position:sticky;top:76px;z-index:5;background:var(--blue);color:#fff;border-radius:var(--r);padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-weight:600}
+.editbar button{margin-left:auto;background:#fff;color:var(--blue);border:0;border-radius:8px;padding:8px 14px;font-weight:700}
+.editbar button.c{margin-left:0;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)}
+.asksum{background:#0f1217;border:1px solid #262b33;border-radius:10px;padding:10px 12px;font-size:14px;margin:0 0 16px;color:#dfe5f0}
 .testnote{margin:14px 0 0;font-size:12px;color:#8c97ab}
 
 /* ---------- steps ---------- */
@@ -212,6 +233,7 @@ details.meet .body{padding:0 14px 14px}
   .mbar .btn{margin-left:auto;padding:11px 16px;flex:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 </head>
@@ -245,14 +267,21 @@ details.meet .body{padding:0 14px 14px}
       </div>
     </div>
     <div class="price" id="prijs">
-      <h2>Jouw prijs
+      <h2><span id="p-title">Dit kozijn</span>
         <label class="biz"><input type="checkbox" id="biz"><span class="sw"></span>Zakelijk</label>
       </h2>
       <ul class="lines" id="lines"></ul>
-      <div class="total"><span class="l">Totaal</span><span class="v" id="tot"></span></div>
+      <div class="total sm"><span class="l">Prijs dit kozijn</span><span class="v" id="itot"></span></div>
+      <div class="cta">
+        <button type="button" class="btn btn-blue" id="b-add">+ Toevoegen aan offerte</button>
+        <button type="button" class="btn btn-ghost" id="b-cancel" hidden>Annuleren</button>
+      </div>
+      <div class="addst" id="addst" role="status" aria-live="polite"></div>
+      <div id="cart"></div>
+      <div class="total"><span class="l" id="tot-l">Totaal</span><span class="v" id="tot"></span></div>
       <div class="vat" id="vat"></div>
       <div class="cta">
-        <a class="btn btn-blue" href="#aanvraag">Offerte aanvragen</a>
+        <a class="btn btn-ghost" href="#aanvraag" style="flex:1">Offerte aanvragen</a>
       </div>
       <p class="testnote">Prijsindicatie. Na het inmeten ontvang je een definitieve offerte.</p>
     </div>
@@ -341,6 +370,14 @@ function persist(){
   try{ localStorage.setItem(LSK,JSON.stringify(S)); }catch(e){}
   try{ var c=btoa(unescape(encodeURIComponent(JSON.stringify(S)))); history.replaceState(null,"","?c="+encodeURIComponent(c)); }catch(e){}
 }
+var CART=[], EDIT=null, BEFORE=null;
+try{ var _c=JSON.parse(localStorage.getItem(LSK+"-cart")||"null"); if(Array.isArray(_c)) CART=_c.filter(function(x){return x&&typeof x==="object";}); }catch(e){}
+function persistCart(){ try{ localStorage.setItem(LSK+"-cart",JSON.stringify(CART)); }catch(e){} }
+function copy(o){ return JSON.parse(JSON.stringify(o)); }
+function withS(st,fn){ var keep=S; S=st; try{ return fn(); } finally{ S=keep; } }
+function calcOf(st){ return withS(st,calc); }
+function orderStates(){ return CART.length?CART:[S]; }
+function orderTot(){ return orderStates().reduce(function(a,st){return a+calcOf(st).tot;},0)+PR.levering_incl; }
 function persistKD(){ try{ localStorage.setItem(LSK+"-kd",JSON.stringify(KD)); }catch(e){} }
 
 function defVak(n){ return [["dr"],["v","dr"],["dl","v","dr"],["dl","v","v","dr"]][n-1].slice(); }
@@ -449,7 +486,7 @@ function calc(){
   var unitEx=rows.reduce(function(a,r){return a+r[1];},0);
   var unitIn=unitEx*PR.btw;
   var mont=S.montage?PR.montage_incl*S.aantal:0;
-  var tot=unitIn*S.aantal+mont+PR.levering_incl;
+  var tot=unitIn*S.aantal+mont;
   return {rows:rows,unitEx:unitEx,unitIn:unitIn,mont:mont,lev:PR.levering_incl,tot:tot,totEx:tot/PR.btw,L:L};
 }
 function unitWith(mod){
@@ -488,6 +525,7 @@ function step(n,title,body){ return '<section class="step" id="stap'+n+'"><h3><s
 
 function renderSteps(){
   var h="";
+  if(EDIT!=null) h+='<div class="editbar">Je past kozijn '+(EDIT+1)+' aan<button type="button" class="c" data-cancel>Annuleren</button><button type="button" data-save>Opslaan</button></div>';
   /* 1 */
   h+=step(1,"Wat wil je laten maken?",'<div class="tiles">'+Object.keys(TYPES).map(function(t){
     var sub={raam:"Ramen met vaste en draaiende delen",deur:"Achter- of zijdeur, met of zonder glas",schuifpui:"Grote glazen pui die opzij schuift"}[t];
@@ -575,7 +613,7 @@ function renderSteps(){
     '<label class="check"><input type="checkbox" data-chk="montage"'+(S.montage?" checked":"")+'><span class="box"></span><span>Inmeten en montage door BCG Kozijnen<small>'+eur(PR.montage_incl)+' per stuk. Inclusief het verwijderen van het oude kozijn.</small></span></label>';
   h+=step(7,"Glas, aantal en levering",b7);
   /* aanvraag */
-  h+='<section class="ask" id="aanvraag"><h3>Offerte aanvragen</h3><p>Vul je gegevens in. Je krijgt de offerte direct als PDF.</p><div class="fields">'+
+  h+='<section class="ask" id="aanvraag"><h3>Offerte aanvragen</h3><p>Vul je gegevens in. Je krijgt de offerte direct als PDF.</p><div class="asksum" id="ask-sum"></div><div class="fields">'+
     fld("naam","Naam","name",true)+fld("email","E-mailadres","email")+fld("tel","Telefoonnummer","tel")+fld("straat","Straat en huisnummer","street-address")+
     fld("pc","Postcode","postal-code")+fld("plaats","Plaats","address-level2")+
     '<div class="field full"><label for="k-opm">Opmerking</label><div class="inp"><textarea id="k-opm" rows="3" data-kd="opm">'+esc(KD.opm)+'</textarea></div></div>'+
@@ -591,6 +629,16 @@ function fld(k,label,ac,req){
 }
 
 /* ================= PRIJSPANEEL ================= */
+function omschrijving(st){
+  return withS(st,function(){
+    var k=S.kt==="nerf"?NERF[S.nerf][0]:GLAD[S.kleur][0], ind;
+    if(S.type==="raam") ind=S.vak.map(function(v){return VAK[v].naam.split(",")[0].toLowerCase();}).join(" + ");
+    else if(S.type==="deur") ind="deur "+VUL[S.vul].toLowerCase()+(S.zij!=="geen"?", zijlicht "+S.zij:"");
+    else ind=S.delen+" delen";
+    return SERIE[S.serie].naam+", "+ind+", "+k.toLowerCase()+(S.aantal>1?", "+S.aantal+" stuks":"");
+  });
+}
+function naamOf(st){ return TYPES[st.type]+" "+st.W+" × "+st.H+" mm"; }
 function renderPrice(){
   var c=calc(), f=UI.biz?1:PR.btw, h="";
   var main=c.rows[0];
@@ -598,15 +646,72 @@ function renderPrice(){
   c.rows.slice(1).forEach(function(r){ h+='<li class="sub"><span>'+esc(r[0])+'</span><span>'+(Math.abs(r[1])<0.5?"inbegrepen":(r[1]<0?"– ":"+ ")+eur(Math.abs(r[1])*f))+'</span></li>'; });
   if(S.aantal>1) h+='<li><span>Aantal</span><span>'+S.aantal+' × '+eur(c.unitEx*f)+'</span></li>';
   if(S.montage) h+='<li><span>Inmeten en montage</span><span>'+eur(c.mont/PR.btw*f)+'</span></li>';
-  h+='<li><span>Levering</span><span>'+eur(c.lev/PR.btw*f)+'</span></li>';
   document.getElementById("lines").innerHTML=h;
-  var t=UI.biz?c.totEx:c.tot;
+  document.getElementById("itot").textContent=eur(c.tot/PR.btw*f);
+  document.getElementById("p-title").textContent=EDIT!=null?"Kozijn "+(EDIT+1)+" aanpassen":"Dit kozijn";
+  var add=document.getElementById("b-add");
+  add.textContent=EDIT!=null?"Wijzigingen opslaan":"+ Toevoegen aan offerte";
+  add.disabled=!sizeOk();
+  document.getElementById("b-cancel").hidden=EDIT==null;
+  /* lijst */
+  var ch="";
+  if(CART.length){
+    ch+='<div class="cart"><div class="ch">Jouw offerte <span>'+CART.length+' '+(CART.length===1?"kozijn":"kozijnen")+'</span></div><ol class="items">';
+    CART.forEach(function(st,i){
+      ch+='<li class="it'+(EDIT===i?" ed":"")+'"><div class="ih"><b>'+(i+1)+'. '+esc(naamOf(st))+'</b><span>'+eur(calcOf(st).tot/PR.btw*f)+'</span></div><small>'+esc(omschrijving(st))+'</small>'+
+        '<div class="ia"><button type="button" data-edit="'+i+'">'+(EDIT===i?"Wordt aangepast":"Aanpassen")+'</button><button type="button" class="del" data-del="'+i+'">Verwijderen</button></div></li>';
+    });
+    ch+='</ol>';
+    var cur=JSON.stringify(S), inCart=CART.some(function(st){return JSON.stringify(st)===cur;});
+    if(EDIT==null&&!inCart) ch+='<div class="pend">Het kozijn hierboven staat nog niet in je offerte. Tik op Toevoegen als je het erbij wilt.</div>';
+  }
+  ch+='<ul class="lines" style="margin-top:12px"><li><span>Levering</span><span>'+eur(PR.levering_incl/PR.btw*f)+'</span></li></ul>';
+  if(CART.length) ch+='</div>';
+  document.getElementById("cart").innerHTML=ch;
+  var T=orderTot(), t=UI.biz?T/PR.btw:T;
+  document.getElementById("tot-l").textContent=CART.length?"Totaal offerte":"Totaal";
   document.getElementById("tot").textContent=eur(t);
   document.getElementById("mtot").textContent=eur(t);
-  document.getElementById("vat").textContent=UI.biz?"Excl. btw. Incl. btw: "+eur(c.tot):"Incl. 21% btw";
+  document.getElementById("vat").textContent=UI.biz?"Excl. btw. Incl. btw: "+eur(T):"Incl. 21% btw";
   document.getElementById("c-dim").textContent=S.W+" × "+S.H+" mm";
   document.getElementById("c-ug").textContent="Ug "+(S.glas==="hr3"?"0,6":"1,1")+" W/m²K";
+  var as=document.getElementById("ask-sum");
+  if(as) as.innerHTML=CART.length?"In deze offerte: <b>"+CART.length+" "+(CART.length===1?"kozijn":"kozijnen")+"</b>, totaal <b>"+eur(T)+"</b> incl. btw.":"In deze offerte: <b>het kozijn dat je nu samenstelt</b>, totaal <b>"+eur(T)+"</b> incl. btw. Wil je meer kozijnen? Voeg ze eerst toe aan je offerte.";
 }
+
+/* ================= LIJST ================= */
+function addOrSave(){
+  if(!sizeOk()) return;
+  var msg;
+  if(EDIT!=null){ CART[EDIT]=copy(S); msg="Kozijn "+(EDIT+1)+" is opgeslagen."; EDIT=null; BEFORE=null; }
+  else { CART.push(copy(S)); msg="Toegevoegd als kozijn "+CART.length+". Stel nu het volgende samen of vraag de offerte aan."; }
+  persistCart(); renderSteps(); renderPrice();
+  var a=document.getElementById("addst"); a.textContent=msg; clearTimeout(addOrSave.t); addOrSave.t=setTimeout(function(){a.textContent="";},6000);
+}
+function startEdit(i){
+  if(EDIT==null) BEFORE=copy(S);
+  EDIT=i; var st=copy(CART[i]); for(var k in S){ if(k in st) S[k]=st[k]; }
+  UI.open=false; syncOpen(); changed();
+  var el=document.getElementById("stap1"); el&&el.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function cancelEdit(){
+  if(EDIT==null) return;
+  EDIT=null; if(BEFORE){ for(var k in S){ if(k in BEFORE) S[k]=BEFORE[k]; } BEFORE=null; }
+  changed();
+}
+function delItem(i){
+  CART.splice(i,1);
+  if(EDIT===i){ EDIT=null; BEFORE=null; } else if(EDIT!=null&&EDIT>i) EDIT--;
+  persistCart(); renderSteps(); renderPrice();
+  document.getElementById("addst").textContent="Kozijn verwijderd.";
+}
+document.getElementById("prijs").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b||b.disabled) return;
+  if(b.id==="b-add") addOrSave();
+  else if(b.id==="b-cancel") cancelEdit();
+  else if(b.dataset.edit!=null) startEdit(+b.dataset.edit);
+  else if(b.dataset.del!=null) delItem(+b.dataset.del);
+});
 
 /* ================= EVENTS ================= */
 function parseV(v){ return v==="true"?true:v==="false"?false:(/^\d+$/.test(v)?+v:v); }
@@ -630,6 +735,8 @@ steps.addEventListener("click",function(e){
   if(b.dataset.step){ S.aantal=clamp(S.aantal+(+b.dataset.step),1,99); changed(); return; }
   if(b.id==="m-use"){ var m=meetRes(); if(m){ S.W=m.w; S.H=m.h; changed({clamp:true}); var el=document.getElementById("stap4"); el&&el.scrollIntoView({behavior:"smooth",block:"start"}); } return; }
   if(b.id==="b-pdf"){ offerte(); return; }
+  if(b.hasAttribute("data-save")){ addOrSave(); return; }
+  if(b.hasAttribute("data-cancel")){ cancelEdit(); return; }
   if(b.id==="b-mail"){ mailen(); return; }
 });
 steps.addEventListener("change",function(e){
@@ -668,8 +775,9 @@ function syncOpen(){ bOpen.setAttribute("aria-pressed",UI.open?"true":"false"); 
 
 /* ================= OFFERTE ================= */
 function nowNr(){ var d=new Date(), z=function(n){return String(n).padStart(2,"0");}; return String(d.getFullYear()).slice(2)+z(d.getMonth()+1)+z(d.getDate())+"-"+z(d.getHours())+z(d.getMinutes()); }
-function positie(){
-  var c=calc(), L=c.L, p={aantal:S.aantal,breedte_mm:S.W,hoogte_mm:S.H,materiaal:"kunststof",glas:S.glas==="hr3"?"HR+++":"HR++",prijs_incl:Math.round(c.tot*100)/100}, o=[];
+function positie(st,first){ return withS(st,function(){ return positie0(first); }); }
+function positie0(first){
+  var c=calc(), L=c.L, tot=c.tot+(first?PR.levering_incl:0), p={aantal:S.aantal,breedte_mm:S.W,hoogte_mm:S.H,materiaal:"kunststof",glas:S.glas==="hr3"?"HR+++":"HR++",prijs_incl:Math.round(tot*100)/100}, o=[];
   if(S.type==="raam"){
     p.type="kozijn"; p.naam=TYPES.raam+" "+S.W+" × "+S.H+" mm";
     var map={v:"vast",dl:"draaikiep_links",dr:"draaikiep_rechts",k:"kiep"};
@@ -698,15 +806,14 @@ function positie(){
   }else{ p.kleur_buiten="RAL "+S.kleur; p.kleur_binnen=S.bg?"RAL "+S.kleur:"RAL 9016"; }
   o.unshift("Serie "+SERIE[S.serie].naam);
   o.push(S.montage?"Inmeten en montage door BCG Kozijnen, inclusief verwijderen oud kozijn":"Alleen levering, zonder montage");
-  o.push("Levering"+(S.postcode?" naar postcode "+S.postcode.toUpperCase():""));
-  if(KD.opm) o.push("Opmerking: "+KD.opm);
+  if(first){ o.push("Inclusief levering van de hele offerte"+(S.postcode?" naar postcode "+S.postcode.toUpperCase():"")); if(KD.opm) o.push("Opmerking: "+KD.opm); }
   p.opties=o; return p;
 }
 function payload(){
   var d=new Date(), z=function(n){return String(n).padStart(2,"0");};
   return {offertenummer:nowNr(),datum:z(d.getDate())+"."+z(d.getMonth()+1)+"."+d.getFullYear(),
     klant:{naam:KD.naam.trim(),adres:KD.straat.trim(),plaats:(KD.pc.trim()+" "+KD.plaats.trim()).trim(),telefoon:KD.tel.trim(),email:KD.email.trim()},
-    posities:[positie()],doel:"offerte",project:"Configurator"};
+    posities:orderStates().map(function(st,i){ return positie(st,i===0); }),doel:"offerte",project:"Configurator"};
 }
 function ost(msg,cls,html){ var e=document.getElementById("ost"); e.className="st"+(cls?" "+cls:""); if(html) e.innerHTML=msg; else e.textContent=msg; }
 function check(){
@@ -733,11 +840,16 @@ function offerte(){
 }
 function mailen(){
   var err=check(); if(err){ ost(err,"err"); return; }
-  var p=positie(), c=calc(), t=[];
-  t.push("Aanvraag via de configurator","",p.naam,"Indeling: "+p.indeling_tekst,"Kleur buiten: "+(p.kleur_buiten||p.kleur_buiten_label),"Kleur binnen: "+(p.kleur_binnen||p.kleur_binnen_label),"Glas: "+p.glas,"Aantal: "+S.aantal);
-  p.opties.forEach(function(x){t.push(x);});
-  t.push("","Prijsindicatie: "+eur(c.tot)+" incl. btw","","Naam: "+KD.naam,"E-mail: "+KD.email,"Telefoon: "+KD.tel,"Adres: "+KD.straat+", "+KD.pc+" "+KD.plaats,"","Link naar deze configuratie:",location.href);
-  location.href="mailto:"+BCG_MAIL+"?subject="+encodeURIComponent("Offerteaanvraag "+p.naam)+"&body="+encodeURIComponent(t.join("\n"));
+  var t=["Aanvraag via de configurator"];
+  orderStates().forEach(function(st,i){
+    var p=positie(st,false);
+    t.push("","Kozijn "+(i+1)+": "+p.naam,"Indeling: "+p.indeling_tekst,"Kleur buiten: "+(p.kleur_buiten||p.kleur_buiten_label),"Kleur binnen: "+(p.kleur_binnen||p.kleur_binnen_label),"Glas: "+p.glas,"Aantal: "+st.aantal);
+    p.opties.forEach(function(x){t.push(x);});
+    t.push("Prijs: "+eur(p.prijs_incl)+" incl. btw");
+  });
+  if(KD.opm) t.push("","Opmerking: "+KD.opm);
+  t.push("","Levering: "+eur(PR.levering_incl),"Totaal prijsindicatie: "+eur(orderTot())+" incl. btw","","Naam: "+KD.naam,"E-mail: "+KD.email,"Telefoon: "+KD.tel,"Adres: "+KD.straat+", "+KD.pc+" "+KD.plaats);
+  location.href="mailto:"+BCG_MAIL+"?subject="+encodeURIComponent("Offerteaanvraag configurator "+KD.naam)+"&body="+encodeURIComponent(t.join("\n"));
 }
 
 /* ================= 3D ================= */
