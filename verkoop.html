@@ -501,7 +501,7 @@ function sanitize(){
   S.n=Math.max(1,Math.min(4,parseInt(S.n,10)||1));
   if(!Array.isArray(S.vak)||S.vak.length!==S.n) S.vak=defVak(S.n);
   S.vak=S.vak.map(function(v){return VAK[v]?v:"v";});
-  if(!SERIE[S.serie]) S.serie="comfort";
+  S.serie="comfort";   /* geen seriekeuze meer */
   if(S.kt==="nerf"&&!NERF[S.nerf]) S.nerf="goldenoak";
   if(!GLAD[S.kleur]) S.kleur="9016";
   if(S.serie==="premium") S.glas="hr3";
@@ -697,16 +697,6 @@ function renderSteps(){
     '<div class="res" id="m-res">Vul de maten in.</div><button type="button" class="btn btn-dark" id="m-use" disabled>Gebruik deze maat</button>'+
     '</div></details>';
   h+=step(4,"Maten",b4);
-  /* 5 */
-  var c=calc();
-  var b5='<div class="cards">'+Object.keys(SERIE).map(function(k){
-    var se=SERIE[k], diff=unitWith({serie:k})-c.unitIn;
-    var bars=se.bars.map(function(x){return '<i style="height:'+(x*5)+'px"></i>';}).join("");
-    return '<button type="button" class="card" data-k="serie" data-v="'+k+'"'+pressed(S.serie===k)+'>'+(k==="comfort"?'<span class="tag">Meest gekozen</span>':'')+
-      '<span class="prof">'+bars+'</span><b>'+se.naam+'</b><span class="p">'+se.tekst+'</span>'+
-      '<span class="d">'+(S.serie===k?"Gekozen":(diff>=0?"+ ":"– ")+eur(Math.abs(diff)))+'</span></button>';
-  }).join("")+'</div>';
-  h+=step(5,"Kies je serie",b5);
   /* 6 */
   var b6='<div class="lbl">Glad</div><div class="sws">'+Object.keys(GLAD).map(function(k){
     var g=GLAD[k]; return '<button type="button" class="swt" data-kleur="glad" data-v="'+k+'"'+pressed(S.kt==="glad"&&S.kleur===k)+'><i style="background:'+g[2]+'"></i>'+g[0]+'</button>';
@@ -715,7 +705,7 @@ function renderSteps(){
   }).join("")+'</div>'+
   '<label class="check"><input type="checkbox" data-chk="bg"'+(S.bg?" checked":"")+'><span class="box"></span><span>Binnenkant in dezelfde kleur<small>Anders is de binnenkant wit.</small></span></label>'+
   '<p class="help">Kleuren op een scherm wijken altijd iets af. Bij het inmeten nemen we kleurstalen mee.</p>';
-  h+=step(6,"Kleur",b6);
+  h+=step(5,"Kleur",b6);
   /* 7 */
   var b7='<div class="lbl">Glas</div><div class="cards" style="grid-template-columns:repeat(2,1fr)">'+
     '<button type="button" class="card" data-k="glas" data-v="hr2"'+pressed(S.glas==="hr2")+(S.serie==="premium"?" disabled":"")+'><b>HR++</b><span class="p">Dubbel glas, Ug 1,1 W/m²K. De standaard.</span></button>'+
@@ -726,7 +716,7 @@ function renderSteps(){
       '<div class="field" style="flex:1;min-width:160px"><label for="f-pc">Postcode</label><div class="inp"><input id="f-pc" autocomplete="postal-code" placeholder="1234 AB" value="'+esc(S.postcode)+'" data-pc></div></div>'+
     '</div>'+
     '<label class="check"><input type="checkbox" data-chk="montage"'+(S.montage?" checked":"")+'><span class="box"></span><span>Inmeten en montage door BCG Kozijnen<small>'+eur(PR.montage_incl)+' per stuk. Inclusief het verwijderen van het oude kozijn.</small></span></label>';
-  h+=step(7,"Glas, aantal en levering",b7);
+  h+=step(6,"Glas, aantal en levering",b7);
   /* aanvraag */
   h+='<section class="ask" id="aanvraag"><h3>'+(VERKOOP?"Klant en offerte":"Offerte aanvragen")+'</h3><p>'+(VERKOOP?"Vul de gegevens van de klant in en maak de offerte. Je kunt hem meteen samen bekijken en naar de klant mailen.":"Vul je gegevens in. Je krijgt de offerte direct als PDF.")+'</p><div class="asksum" id="ask-sum"></div><div class="fields">'+
     fld("naam","Naam","name",true)+fld("email","E-mailadres","email")+fld("tel","Telefoonnummer","tel")+fld("straat","Straat en huisnummer","street-address")+
@@ -930,7 +920,6 @@ function fromAI(k){
     if([2,3,4].indexOf(+k.schuif_delen)>=0) st.delen=+k.schuif_delen;
     if(k.schuif_welk) st.sch2=k.schuif_welk==="links"?"l":"r";
   }
-  if(SERIE[k.serie]) st.serie=k.serie;
   if(GLAD[k.kleur_buiten]){ st.kt="glad"; st.kleur=k.kleur_buiten; } else if(NERF[k.kleur_buiten]){ st.kt="nerf"; st.nerf=k.kleur_buiten; }
   if(typeof k.binnen_zelfde_kleur==="boolean") st.bg=k.binnen_zelfde_kleur;
   if(k.glas==="hr3"||k.glas==="hr2") st.glas=k.glas;
@@ -1018,14 +1007,14 @@ function omschrijving(st){
     if(S.type==="raam") ind=S.vak.map(function(v){return VAK[v].naam.split(",")[0].toLowerCase();}).join(" + ");
     else if(S.type==="deur") ind="deur "+VUL[S.vul].toLowerCase()+(S.zij!=="geen"?", zijlicht "+S.zij:"");
     else ind=S.delen+" delen";
-    return SERIE[S.serie].naam+", "+ind+", "+k.toLowerCase()+(S.aantal>1?", "+S.aantal+" stuks":"");
+    return ind.charAt(0).toUpperCase()+ind.slice(1)+", "+k.toLowerCase()+(S.aantal>1?", "+S.aantal+" stuks":"");
   });
 }
 function naamOf(st){ return TYPES[st.type]+" "+st.W+" × "+st.H+" mm"; }
 function renderPrice(){
   var c=calc(), f=UI.biz?1:PR.btw, h="";
   var main=c.rows[0];
-  h+='<li><span>'+SERIE[S.serie].naam+", "+esc(main[0].toLowerCase())+'</span><span>'+eur(main[1]*f)+'</span></li>';
+  h+='<li><span>'+esc(main[0])+'</span><span>'+eur(main[1]*f)+'</span></li>';
   c.rows.slice(1).forEach(function(r){ h+='<li class="sub"><span>'+esc(r[0])+'</span><span>'+(Math.abs(r[1])<0.5?"inbegrepen":(r[1]<0?"– ":"+ ")+eur(Math.abs(r[1])*f))+'</span></li>'; });
   if(S.aantal>1) h+='<li><span>Aantal</span><span>'+S.aantal+' × '+eur(c.unitEx*f)+'</span></li>';
   if(S.montage) h+='<li><span>Inmeten en montage</span><span>'+eur(c.mont/PR.btw*f)+'</span></li>';
@@ -1189,7 +1178,6 @@ function positie0(first){
     var nn=NERF[S.nerf]; p.kleur_buiten_label=nn[0]+" (houtnerf)"; p.kleur_buiten_hex=nn[1];
     if(S.bg){ p.kleur_binnen_label=p.kleur_buiten_label; p.kleur_binnen_hex=nn[1]; } else p.kleur_binnen="RAL 9016";
   }else{ p.kleur_buiten="RAL "+S.kleur; p.kleur_binnen=S.bg?"RAL "+S.kleur:"RAL 9016"; }
-  o.unshift("Serie "+SERIE[S.serie].naam);
   o.push(S.montage?"Inmeten en montage door BCG Kozijnen, inclusief verwijderen oud kozijn":"Alleen levering, zonder montage");
   if(first){ o.push("Inclusief levering van de hele offerte"+(S.postcode?" naar postcode "+S.postcode.toUpperCase():"")); if(KD.opm) o.push("Opmerking: "+KD.opm); }
   p.opties=o; return p;
